@@ -12,13 +12,20 @@ class PhaseValidationTests(unittest.TestCase):
     def test_accepts_any_number_of_phases_totaling_60_minutes(self):
         phases = validate_phases(
             [
-                Phase("Research", 15),
+                Phase("Research", 15, "Read brief"),
                 Phase("Write", 25),
                 Phase("Review", 20),
             ]
         )
 
         self.assertEqual([phase.name for phase in phases], ["Research", "Write", "Review"])
+        self.assertEqual(phases[0].notes, "Read brief")
+
+    def test_trims_phase_names_but_preserves_notes(self):
+        phases = validate_phases([Phase("  Lesson intro  ", 60, "  keep spacing\nfor bullets  ")])
+
+        self.assertEqual(phases[0].name, "Lesson intro")
+        self.assertEqual(phases[0].notes, "  keep spacing\nfor bullets  ")
 
     def test_rejects_empty_names_non_positive_durations_and_wrong_total(self):
         with self.assertRaisesRegex(PhaseValidationError, "name"):

@@ -90,7 +90,11 @@ class TimeFlaggerApp(tk.Tk):
         for index, phase in enumerate(self.phases):
             width = BAR_WIDTH * phase.minutes / 60
             color = COLORS[index % len(COLORS)]
-            self.canvas.create_rectangle(cursor, BAR_Y, cursor + width, BAR_Y + BAR_HEIGHT, fill=color, outline="")
+            tag = f"phase_{index}"
+            self.canvas.create_rectangle(cursor, BAR_Y, cursor + width, BAR_Y + BAR_HEIGHT, fill=color, outline="", tags=(tag,))
+            self.canvas.tag_bind(tag, "<Button-1>", lambda _event, selected=phase: self.show_phase_notes(selected))
+            self.canvas.tag_bind(tag, "<Enter>", lambda _event: self.canvas.configure(cursor="hand2"))
+            self.canvas.tag_bind(tag, "<Leave>", lambda _event: self.canvas.configure(cursor=""))
             if width >= 78:
                 label = phase.name
             elif width >= 30:
@@ -105,6 +109,7 @@ class TimeFlaggerApp(tk.Tk):
                     fill="#111111",
                     font=("Segoe UI", 13, "bold"),
                     width=max(24, width - 8),
+                    tags=(tag,),
                 )
             if width >= 46:
                 self.canvas.create_text(
@@ -113,8 +118,12 @@ class TimeFlaggerApp(tk.Tk):
                     text=f"{phase.minutes} min",
                     fill="#111111",
                     font=("Segoe UI", 12),
+                    tags=(tag,),
                 )
             cursor += width
+
+    def show_phase_notes(self, phase: Phase) -> None:
+        NotesViewer(self, phase)
 
     def marker_x(self) -> float:
         return BAR_X + (BAR_WIDTH * self.timer.elapsed_seconds / SESSION_SECONDS)
@@ -205,18 +214,19 @@ class PhaseEditor(tk.Toplevel):
     def __init__(self, parent: TimeFlaggerApp, phases: list[Phase], on_save) -> None:
         super().__init__(parent)
         self.title("Edit phases")
-        self.geometry("420x420")
+        self.geometry("500x420")
         self.resizable(False, False)
         self.configure(bg="white")
         self.transient(parent)
         self.grab_set()
         self.on_save = on_save
-        self.rows: list[tuple[ttk.Entry, ttk.Spinbox]] = []
+        self.rows: list[dict[str, object]] = []
 
         header = ttk.Frame(self, padding=12)
         header.pack(fill="x")
         ttk.Label(header, text="Nome fase").grid(row=0, column=0, sticky="w", padx=(0, 12))
         ttk.Label(header, text="Minuti").grid(row=0, column=1, sticky="w")
+        ttk.Label(header, text="Note").grid(row=0, column=2, sticky="w", padx=(12, 0))
 
         scroll_holder = ttk.Frame(self)
         scroll_holder.pack(fill="both", expand=True, padx=12)
@@ -231,15 +241,15 @@ class PhaseEditor(tk.Toplevel):
         self.rows_canvas.bind("<Configure>", self.update_rows_width)
 
         for phase in phases:
-            self.add_row(phase.name, phase.minutes)
+            self.add_row(phase.name, phase.minutes, phase.notes)
 
         buttons = ttk.Frame(self, padding=12)
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Aggiungi fase", command=lambda: self.add_row("", 5)).pack(side="left")
+        ttk.Button(buttons, text="Aggiungi fase", command=lambda: self.add_row("", 5, "")).pack(side="left")
         ttk.Button(buttons, text="Salva", command=self.save).pack(side="right")
         ttk.Button(buttons, text="Annulla", command=self.destroy).pack(side="right", padx=8)
 
-    def add_row(self, name: str, minutes: int) -> None:
+    def add_row(self, name: str, minutes: int, notes: str) -> None:
         row_index = len(self.rows)
         name_entry = ttk.Entry(self.rows_frame, width=28)
         name_entry.insert(0, name)
@@ -250,17 +260,39 @@ class PhaseEditor(tk.Toplevel):
         minutes_box.grid(row=row_index, column=1, pady=4)
 
         remove_button = ttk.Button(self.rows_frame, text="Rimuovi", command=lambda: self.remove_row(name_entry, minutes_box, remove_button))
-        remove_button.grid(row=row_index, column=2, padx=(12, 0), pady=4)
+        remove_button.grid(row=row_index, column=3, padx=(8, 0), pady=4)
 
-        self.rows.append((name_entry, minutes_box))
+        notes_button = ttk.Button(self.rows_frame, text="Note", command=lambda: self.edit_notes(name_entry))
+        notes_button.grid(row=row_index, column=2, padx=(12, 0), pady=4)
+
+        self.rows.append({"name": name_entry, "minutes": minutes_box, "notes": notes, "notes_button": notes_button, "remove_button": remove_button})
         self.update_scroll_region()
 
     def remove_row(self, name_entry: ttk.Entry, minutes_box: ttk.Spinbox, button: ttk.Button) -> None:
-        self.rows = [(name, minutes) for name, minutes in self.rows if name is not name_entry]
+        row = self.row_for(name_entry)
+        self.rows = [candidate for candidate in self.rows if candidate["name"] is not name_entry]
         name_entry.destroy()
         minutes_box.destroy()
+        if row is not None:
+            row["notes_button"].destroy()
         button.destroy()
         self.update_scroll_region()
+
+    def row_for(self, name_entry: ttk.Entry) -> dict[str, object] | None:
+        for row in self.rows:
+            if row["name"] is name_entry:
+                return row
+        return None
+
+    def edit_notes(self, name_entry: ttk.Entry) -> None:
+        row = self.row_for(name_entry)
+        if row is None:
+            return
+        title = name_entry.get().strip() or "Fase senza nome"
+        NoteEditor(self, title, str(row["notes"]), lambda notes: self.set_row_notes(row, notes))
+
+    def set_row_notes(self, row: dict[str, object], notes: str) -> None:
+        row["notes"] = notes
 
     def update_scroll_region(self, _event=None) -> None:
         self.rows_canvas.configure(scrollregion=self.rows_canvas.bbox("all"))
@@ -271,8 +303,10 @@ class PhaseEditor(tk.Toplevel):
     def save(self) -> None:
         phases: list[Phase] = []
         try:
-            for name_entry, minutes_box in self.rows:
-                phases.append(Phase(name_entry.get(), int(minutes_box.get())))
+            for row in self.rows:
+                name_entry = row["name"]
+                minutes_box = row["minutes"]
+                phases.append(Phase(name_entry.get(), int(minutes_box.get()), str(row["notes"])))
             self.on_save(phases)
         except ValueError:
             messagebox.showerror("TimeFlagger", "Le durate devono essere numeri interi.", parent=self)
@@ -281,6 +315,52 @@ class PhaseEditor(tk.Toplevel):
             messagebox.showerror("TimeFlagger", str(exc), parent=self)
             return
         self.destroy()
+
+
+class NoteEditor(tk.Toplevel):
+    def __init__(self, parent: tk.Toplevel, phase_name: str, notes: str, on_save) -> None:
+        super().__init__(parent)
+        self.title(f"Note - {phase_name}")
+        self.geometry("520x360")
+        self.resizable(False, False)
+        self.configure(bg="white")
+        self.transient(parent)
+        self.grab_set()
+        self.on_save = on_save
+
+        ttk.Label(self, text=phase_name, font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=12, pady=(12, 4))
+        self.text = tk.Text(self, wrap="word", height=13, width=58, font=("Segoe UI", 10))
+        self.text.pack(fill="both", expand=True, padx=12, pady=8)
+        self.text.insert("1.0", notes)
+
+        buttons = ttk.Frame(self, padding=12)
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Salva note", command=self.save).pack(side="right")
+        ttk.Button(buttons, text="Annulla", command=self.destroy).pack(side="right", padx=8)
+
+    def save(self) -> None:
+        self.on_save(self.text.get("1.0", "end-1c"))
+        self.destroy()
+
+
+class NotesViewer(tk.Toplevel):
+    def __init__(self, parent: tk.Tk, phase: Phase) -> None:
+        super().__init__(parent)
+        self.title(f"{phase.name} - Note")
+        self.geometry("520x340")
+        self.resizable(False, False)
+        self.configure(bg="white")
+        self.transient(parent)
+
+        ttk.Label(self, text=f"{phase.name} ({phase.minutes} min)", font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=12, pady=(12, 4))
+        text = tk.Text(self, wrap="word", height=12, width=58, font=("Segoe UI", 10))
+        text.pack(fill="both", expand=True, padx=12, pady=8)
+        text.insert("1.0", phase.notes.strip() or "Nessuna nota per questa fase.")
+        text.configure(state="disabled")
+
+        buttons = ttk.Frame(self, padding=12)
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Chiudi", command=self.destroy).pack(side="right")
 
 
 def main() -> None:

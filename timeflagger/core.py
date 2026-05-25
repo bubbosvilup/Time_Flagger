@@ -14,6 +14,7 @@ class PhaseValidationError(ValueError):
 class Phase:
     name: str
     minutes: int
+    notes: str = ""
 
     @property
     def seconds(self) -> int:
@@ -31,7 +32,7 @@ def validate_phases(phases: list[Phase]) -> list[Phase]:
             raise PhaseValidationError(f"Phase {index} needs a name.")
         if phase.minutes <= 0:
             raise PhaseValidationError(f"Phase {index} needs a positive duration.")
-        cleaned.append(Phase(name, int(phase.minutes)))
+        cleaned.append(Phase(name, int(phase.minutes), phase.notes))
 
     total = sum(phase.minutes for phase in cleaned)
     if total != 60:
