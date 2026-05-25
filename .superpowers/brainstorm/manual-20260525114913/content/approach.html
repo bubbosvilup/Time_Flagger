@@ -1,0 +1,49 @@
+<h2>TimeFlagger: scelta rapida</h2>
+<p class="subtitle">Due modi sensati per costruire la mini app da 60 minuti. Clicca pure un'opzione nel browser, ma puoi anche rispondere qui.</p>
+
+<div class="cards">
+  <div class="card" data-choice="desktop" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="height:220px;border:3px solid #111;background:#fbfbfb;position:relative;padding:18px;font-family:system-ui,sans-serif">
+        <div style="position:absolute;right:14px;top:8px;color:#a50018;font-weight:800;font-size:26px">x</div>
+        <div style="position:absolute;right:58px;top:42px;font-size:20px">EDIT</div>
+        <div style="position:absolute;left:90px;top:64px;font-size:18px">current time</div>
+        <div style="position:absolute;left:170px;top:120px;width:0;height:0;border-top:16px solid transparent;border-bottom:16px solid transparent;border-left:58px solid #111"></div>
+        <div style="position:absolute;left:160px;top:118px;width:8px;height:86px;background:#111"></div>
+        <div style="position:absolute;left:28px;right:28px;bottom:74px;height:36px;border:3px solid #111;display:flex;overflow:hidden">
+          <div style="flex:3;background:#23b84a;display:flex;align-items:center;justify-content:center">FASE 1</div>
+          <div style="flex:1.4;background:#a00020;display:flex;align-items:center;justify-content:center">FASE 2</div>
+          <div style="flex:2.5;background:#ffd126;display:flex;align-items:center;justify-content:center">FASE 3</div>
+          <div style="flex:3.1;background:#4554d8;display:flex;align-items:center;justify-content:center">FASE 4</div>
+        </div>
+        <button style="position:absolute;left:130px;bottom:20px;width:120px;height:36px;background:white;border:3px solid #111">START</button>
+        <span style="position:absolute;left:310px;bottom:28px">STOP</span>
+        <span style="position:absolute;left:430px;bottom:28px">PAUSE</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. Desktop in Python/Tkinter</h3>
+      <p>App locale, finestra piccola, nessun browser. Configuri fasi con nome e durata, timeline da 60 minuti, avviso sonoro e popup a ogni fine fase.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="web" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="height:220px;border:3px solid #111;background:#fff;display:grid;place-items:center;font-family:system-ui,sans-serif">
+        <div style="width:78%;border:2px solid #222;padding:20px">
+          <div style="font-size:22px;margin-bottom:18px">http://localhost</div>
+          <div style="height:28px;background:linear-gradient(90deg,#23b84a 0 34%,#a00020 34% 48%,#ffd126 48% 72%,#4554d8 72% 100%);border:2px solid #111"></div>
+          <div style="margin-top:24px;display:flex;gap:20px"><button>Start</button><button>Pause</button><button>Stop</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. Web locale</h3>
+      <p>Piu facile da rendere moderna, ma usa il browser. Stesse funzioni, con audio gestito dalla pagina.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <p><strong>Raccomandazione:</strong> A, desktop Python/Tkinter. E' coerente con "magari non web", richiede solo Python e basta per una sveglia personale.</p>
+</div>
