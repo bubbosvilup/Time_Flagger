@@ -1,9 +1,12 @@
 import unittest
 
+from timeflagger.app import DEFAULT_NOTE_FONT_SIZE, clamp_note_font_size
 from timeflagger.core import (
     Phase,
     PhaseValidationError,
     SessionTimer,
+    phase_minutes_total,
+    reorder_phase,
     validate_phases,
 )
 
@@ -36,6 +39,20 @@ class PhaseValidationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(PhaseValidationError, "60"):
             validate_phases([Phase("Planning", 20), Phase("Work", 20)])
+
+
+class PhaseUtilityTests(unittest.TestCase):
+    def test_sums_phase_minutes(self):
+        self.assertEqual(phase_minutes_total([Phase("A", 15), Phase("B", 45)]), 60)
+
+    def test_reorders_phase_without_changing_phase_data(self):
+        phases = [Phase("A", 15, "one"), Phase("B", 20, "two"), Phase("C", 25, "three")]
+
+        reordered = reorder_phase(phases, 0, 2)
+
+        self.assertEqual([phase.name for phase in reordered], ["B", "C", "A"])
+        self.assertEqual(reordered[2].notes, "one")
+        self.assertEqual(phase_minutes_total(reordered), 60)
 
 
 class SessionTimerTests(unittest.TestCase):
@@ -82,6 +99,13 @@ class SessionTimerTests(unittest.TestCase):
         self.assertEqual([phase.name for phase in alerts], ["A"])
         self.assertTrue(timer.complete)
         self.assertEqual(timer.elapsed_seconds, 60 * 60)
+
+
+class NoteFontSizeTests(unittest.TestCase):
+    def test_clamps_note_font_size_to_readable_range(self):
+        self.assertEqual(clamp_note_font_size(DEFAULT_NOTE_FONT_SIZE), DEFAULT_NOTE_FONT_SIZE)
+        self.assertEqual(clamp_note_font_size(6), 12)
+        self.assertEqual(clamp_note_font_size(40), 28)
 
 
 if __name__ == "__main__":

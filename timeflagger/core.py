@@ -21,6 +21,21 @@ class Phase:
         return self.minutes * 60
 
 
+def phase_minutes_total(phases: list[Phase]) -> int:
+    return sum(phase.minutes for phase in phases)
+
+
+def reorder_phase(phases: list[Phase], from_index: int, to_index: int) -> list[Phase]:
+    if from_index < 0 or from_index >= len(phases):
+        raise IndexError("from_index out of range")
+    if to_index < 0 or to_index >= len(phases):
+        raise IndexError("to_index out of range")
+    reordered = list(phases)
+    phase = reordered.pop(from_index)
+    reordered.insert(to_index, phase)
+    return reordered
+
+
 def validate_phases(phases: list[Phase]) -> list[Phase]:
     if not phases:
         raise PhaseValidationError("Add at least one phase.")
@@ -34,7 +49,7 @@ def validate_phases(phases: list[Phase]) -> list[Phase]:
             raise PhaseValidationError(f"Phase {index} needs a positive duration.")
         cleaned.append(Phase(name, int(phase.minutes), phase.notes))
 
-    total = sum(phase.minutes for phase in cleaned)
+    total = phase_minutes_total(cleaned)
     if total != 60:
         raise PhaseValidationError(f"Phase durations must total 60 minutes, currently {total}.")
 
